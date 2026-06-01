@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  FAN
+  DJ
+  PROMOTER
+}
+
+enum EventStatus {
+  UPCOMING
+  LIVE
+  PAST
+  CANCELLED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String
+  role          Role      @default(FAN)
+  avatar        String?
+  bio           String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  djProfile     DJProfile?
+  savedEvents   SavedEvent[]
+  follows       Follow[]     @relation("FanFollows")
+  promotedEvents Event[]
+  promotedVenues Venue[]
+
+  @@map("users")
+}
+
+model DJProfile {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  stageName     String
+  slug          String    @unique
+  genres        String[]
+  location      String?
+  bio           String?
+  avatar        String?
+  bannerImage   String?
+  soundcloudUrl String?
+  spotifyUrl    String?
+  instagram     String?
+  twitter       String?
+  facebook      String?
+  followerCount Int       @default(0)
+  isLive        Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tracks        Track[]
+  eventSlots    EventDJ[]
+  followers     Follow[]
+
+  @@map("dj_profiles")
+}
+
+model Track {
+  id        String    @id @default(cuid())
+  djId      String
+  title     String
+  duration  Int       // seconds
+  audioUrl  String
+  coverArt  String?
+  plays     Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  dj        DJProfile @relation(fields: [djId], references: [id], onDelete: Cascade)
+
+  @@map("tracks")
+}
+
+model Venue {
+  id          String    @id @default(cuid())
+  promoterId  String
+  name        String
+  address     String
+  city        String
+  country     String   @default("US")
+  lat         Float?
+  lng         Float?
+  capacity    Int?
+  description String?
+  image       String?
+  website     String?
+  createdAt   DateTime  @default(now())
+
+  promoter    User      @relation(fields: [promoterId], references: [id])
+  events      Event[]
+
+  @@map("venues")
+}
+
+model Event {
+  id          String      @id @default(cuid())
+  venueId     String
+  promoterId  String
+  title       String
+  description String?
+  date        DateTime
+  startTime   String
+  endTime     String
+  ticketUrl   String?
+  image       String?
+  genreTags   String[]
+  status      EventStatus @default(UPCOMING)
+  price       Float?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  venue       Venue       @relation(fields: [venueId], references: [id])
+  promoter    User        @relation(fields: [promoterId], references: [id])
+  djs         EventDJ[]
+  savedBy     SavedEvent[]
+
+  @@map("events")
+}
+
+model EventDJ {
+  id        String    @id @default(cuid())
+  eventId   String
+  djId      String
+  setStart  String
+  setEnd    String
+  order     Int       @default(0)
+
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  dj        DJProfile @relation(fields: [djId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, djId])
+  @@map("event_djs")
+}
+
+model Follow {
+  id        String    @id @default(cuid())
+  fanId     String
+  djId      String
+  createdAt DateTime  @default(now())
+
+  fan       User      @relation("FanFollows", fields: [fanId], references: [id], onDelete: Cascade)
+  dj        DJProfile @relation(fields: [djId], references: [id], onDelete: Cascade)
+
+  @@unique([fanId, djId])
+  @@map("follows")
+}
+
+model SavedEvent {
+  id        String    @id @default(cuid())
+  userId    String
+  eventId   String
+  notify    Boolean   @default(false)
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@map("saved_events")
+}
